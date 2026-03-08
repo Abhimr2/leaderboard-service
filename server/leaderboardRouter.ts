@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { Router } from "express";
 import { addScore, listScores } from "./leaderboardStore";
 
 export function createLeaderboardRouter() {
@@ -17,10 +18,14 @@ export function createLeaderboardRouter() {
    * - Return ONLY up to `limit` rows
    */
   router.get("/scores", (req, res) => {
-    const limit = Number(req.query.limit ?? 10);
+    let limit = Number(req.query.limit ?? 10);
+    if (isNaN(limit)) limit = 10;
+    limit = Math.min(Math.max(Math.floor(limit), 1), 100);
 
-    // TODO: replace placeholder implementation (no sorting, no limit validation)
-    const rows = listScores().slice(0, limit);
+    const rows = listScores()
+      .sort((a, b) => b.score - a.score || new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+      .slice(0, limit);
+
     res.json(rows);
   });
 
@@ -39,8 +44,17 @@ export function createLeaderboardRouter() {
    * - Add it to the store and return the created row
    */
   router.post("/scores", (req, res) => {
-    // TODO: replace placeholder implementation
-    res.status(501).send("Not implemented. Complete TODO #2 in server/leaderboardRouter.ts");
+    const { name, score } = req.body;
+    const trimmed = (name ?? "").trim();
+
+    if (trimmed.length < 2 || trimmed.length > 20)
+      return res.status(400).json({ error: "Name must be between 2 and 20 characters" });
+
+    if (!Number.isInteger(score) || score < 0 || score > 9999)
+      return res.status(400).json({ error: "Score must be a whole number between 0 and 9999" });
+
+    const row = addScore({ name: trimmed, score });
+    res.status(201).json(row);
   });
 
   return router;
